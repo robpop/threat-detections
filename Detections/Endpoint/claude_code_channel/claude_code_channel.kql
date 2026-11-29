@@ -2,18 +2,16 @@ let NetChannels =
     DeviceNetworkEvents
     | where InitiatingProcessFileName in~ ("bun", "bun.exe")
     | where RemoteUrl has_any ("api.telegram.org", "discord.com", "gateway.discord.gg", "discordapp.com")
-    | extend Channel = iff(RemoteUrl has "telegram", "Telegram", "Discord")
-    | project Timestamp, DeviceId, DeviceName,
-              AccountName = InitiatingProcessAccountName, Channel,
-              Evidence = RemoteUrl, RemoteIP,
-              InitiatingProcessCommandLine, ReportId;
+    | extend Channel = iff(RemoteUrl has "telegram", "Telegram", "Discord")    // formatting purposes in output, show the channel's application name
+    | project Timestamp, DeviceId, DeviceName, AccountName = InitiatingProcessAccountName, Channel, Evidence = RemoteUrl, RemoteIP, InitiatingProcessCommandLine, ReportId;
+// from the docs (linked in readme):
+// "The iMessage channel reads your Messages database directly and sends replies through AppleScript. 
+// It requires macOS and needs no bot token or external service."
 let iMessageChannel =
     DeviceProcessEvents
     | where FileName =~ "osascript"
     | where InitiatingProcessFileName =~ "bun"
     | where ProcessCommandLine has "Messages"
-    | extend Channel = "iMessage", RemoteIP = ""
-    | project Timestamp, DeviceId, DeviceName, AccountName, Channel,
-              Evidence = ProcessCommandLine, RemoteIP,
-              InitiatingProcessCommandLine, ReportId;
-union NetChannels, iMessageChannel
+    | extend Channel = "iMessage", RemoteIP = tostring(dynamic(null))        // DeviceProcessEvents doesn't contain a RemoteIP column, cleaner output for the union
+    | project Timestamp, DeviceId, DeviceName, AccountName, Channel, Evidence = ProcessCommandLine, RemoteIP, InitiatingProcessCommandLine, ReportId;
+union NetChannels, iMessageChannel                                            // combine telegram / discord results with iMessage since iMessage methodology is different
