@@ -1,0 +1,19 @@
+let NetChannels =
+    DeviceNetworkEvents
+    | where InitiatingProcessFileName in~ ("bun", "bun.exe")
+    | where RemoteUrl has_any ("api.telegram.org", "discord.com", "gateway.discord.gg", "discordapp.com")
+    | extend Channel = iff(RemoteUrl has "telegram", "Telegram", "Discord")
+    | project Timestamp, DeviceId, DeviceName,
+              AccountName = InitiatingProcessAccountName, Channel,
+              Evidence = RemoteUrl, RemoteIP,
+              InitiatingProcessCommandLine, ReportId;
+let iMessageChannel =
+    DeviceProcessEvents
+    | where FileName =~ "osascript"
+    | where InitiatingProcessFileName =~ "bun"
+    | where ProcessCommandLine has "Messages"
+    | extend Channel = "iMessage", RemoteIP = ""
+    | project Timestamp, DeviceId, DeviceName, AccountName, Channel,
+              Evidence = ProcessCommandLine, RemoteIP,
+              InitiatingProcessCommandLine, ReportId;
+union NetChannels, iMessageChannel
